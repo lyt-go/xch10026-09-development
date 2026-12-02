@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.flow_domain import FlowError, engine
 from app.services.base import BaseModuleService
 from app.store import store
 
@@ -21,8 +22,20 @@ class SurveyReportService(BaseModuleService):
     def _check_cross_constraint(
         self, entry: dict[str, Any], action: str, target: str
     ) -> str | None:
-        """发布前需检查关联项目的所有模块数据是否完备。"""
+        """发布前校验。
+
+        归档借阅全流程场景报告（KC-2026-018）走“本版归档备份回执”核对：
+        批准发布必须验到同一版本已办妥的备份，旧备份/处理中申请不放行。
+        其余报告维持原有的项目数据完备度检查。
+        """
         if action != "批准发布":
+            return None
+        report_no = str(entry.get("报告编号", "")).strip()
+        if report_no and self._is_flow_report(report_no):
+            try:
+                engine.release_latest_pending(report_no, actor=entry.get("审定人") or "勘察报告室")
+            except FlowError as exc:
+                return f"flow_release_blocked::{exc.code}::{exc.message}"
             return None
         project_name = entry.get("所属项目", "")
         # 汇总所有关联数据
@@ -31,6 +44,14 @@ class SurveyReportService(BaseModuleService):
             pending_modules = completeness["incomplete_modules"]
             return f"cross_constraint_report_project_{project_name}_incomplete_{','.join(pending_modules)}"
         return None
+
+    @staticmethod
+    def _is_flow_report(report_no: str) -> bool:
+        try:
+            doc = engine.snapshot()
+            return any(r["report_no"] == report_no for r in doc["reports"])
+        except Exception:
+            return False
 
     def _assess_project_completeness(self, project_name: str) -> dict[str, Any]:
         """评估项目下各模块的数据完备程度。"""

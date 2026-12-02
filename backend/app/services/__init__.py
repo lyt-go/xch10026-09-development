@@ -20,6 +20,19 @@ from app.services.survey_report import SurveyReportService
 from app.services.quality_check import QualityCheckService
 from app.services.equipment_calib import EquipmentCalibService
 from app.services.data_archive import DataArchiveService
+from app.services.archive_loan import (
+    ArchiveLoanService,
+    ArchiveBackupService,
+    ArchiveSendService,
+    ArchiveConfirmationService,
+    ExternalInspectionService,
+)
+
+loan_service = ArchiveLoanService()
+backup_service = ArchiveBackupService()
+send_service = ArchiveSendService()
+confirmation_service = ArchiveConfirmationService()
+inspection_service = ExternalInspectionService()
 
 SERVICES: dict[str, BaseModuleService] = {
     "project_register": ProjectRegisterService(),
@@ -40,6 +53,18 @@ SERVICES: dict[str, BaseModuleService] = {
     "quality_check": QualityCheckService(),
     "equipment_calib": EquipmentCalibService(),
     "data_archive": DataArchiveService(),
+    # 归档借阅全流程：借阅单 / 备份回执 / 外检发送 / 接入确认 / 外检任务
+    "archive_loan": loan_service,
+    "archive_backup": backup_service,
+    "archive_send": send_service,
+    "archive_confirmation": confirmation_service,
+    "external_inspection": inspection_service,
+    # 常见命名别名，统一分派到同一归档借阅单领域服务
+    "archive": loan_service,
+    "archive_borrow": loan_service,
+    "archive_borrow_order": loan_service,
+    "loan_order": loan_service,
+    "archive_lending": loan_service,
 }
 
 

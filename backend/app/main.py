@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.routers.archive_flow import router as archive_flow_router
 from app.store import store
 
 app = FastAPI(title="岩土工程勘察数据管理系统", version="1.0.0")
@@ -33,6 +34,12 @@ def overview() -> dict[str, object]:
     """运营概览：把各业务模块的待处理量汇总成看板卡片。"""
     return store.overview()
 
+
+# 归档借阅全流程接口必须先于通用资源路由注册：
+# 其 /state、/loans 等两段路径不能被 /api/{module}/{entry_id}（int）抢先匹配。
+# 同一路由挂三个业务前缀，方便按“归档流程 / 归档借阅单 / 归档域”语义调用。
+for flow_prefix in ("/api/archive-flow", "/api/archive-loan", "/api/archive"):
+    app.include_router(archive_flow_router, prefix=flow_prefix)
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。

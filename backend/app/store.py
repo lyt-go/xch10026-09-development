@@ -12,7 +12,8 @@ from app.seed import SEED_ROWS
 
 class Store:
     def __init__(self):
-        self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
+        default_db = Path(__file__).resolve().parent.parent / "runtime" / "workbench.sqlite3"
+        self.path = Path(os.environ.get("WORKBENCH_DB", str(default_db)))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.active = ContextVar("workbench_transaction", default=None)
         with closing(self.connect()) as db, db:

@@ -102,6 +102,11 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
     entry, missing = service.create_entry(payload.values)
     if missing:
+        # 领域服务用 biz_error::<code>::<message> 表达可直接展示的业务拒绝
+        if len(missing) == 1 and missing[0].startswith("biz_error::"):
+            parts = missing[0].split("::", 2)
+            message = parts[2] if len(parts) == 3 else missing[0]
+            return ActionResult(ok=False, message=message)
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
 
@@ -109,7 +114,11 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(entry_id, payload.action.strip(), payload)
+    # 跨服务流程约束携带 biz 标记时，把可读中文消息透出给调用方
+    if not entry and isinstance(message, str) and message.startswith("flow_release_blocked::"):
+        parts = message.split("::", 2)
+        message = parts[2] if len(parts) == 3 else message
     return ActionResult(ok=entry is not None, message=message, entry=entry)
 
 
